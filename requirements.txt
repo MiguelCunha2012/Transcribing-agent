@@ -1,0 +1,10 @@
+PySide6>=6.6
+google-genai>=1.50
+numpy
+pydantic>=2
+sounddevice
+soundcard; sys_platform == "win32"
+httpx
+python-dotenv
+google-auth
+google-auth-oauthlib

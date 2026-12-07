@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transcrição de aulas</title>
+<link rel="stylesheet" href="style.css">
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+</head>
+<body>
+<header class="topo">
+  <button class="marca" id="ir-inicio" title="Início">
+    <span class="logo" aria-hidden="true">◉</span> Transcrição de aulas
+  </button>
+</header>
+
+<main>
+  <!-- ============ INÍCIO ============ -->
+  <section id="tela-inicio" class="tela">
+    <div id="aviso-chave" class="aviso" hidden>
+      <div>
+        <strong>Falta a chave do Gemini.</strong>
+        Crie uma grátis em <a href="https://aistudio.google.com/apikey">aistudio.google.com/apikey</a> e cole aqui.
+      </div>
+      <form id="form-chave" class="linha">
+        <input id="chave" type="password" placeholder="GEMINI_API_KEY" autocomplete="off">
+        <button class="botao primario">Salvar</button>
+      </form>
+    </div>
+
+    <div class="cartoes">
+      <div class="cartao">
+        <h2>Gravar agora</h2>
+        <p class="sub">Grava o que está tocando no computador, o microfone ou os dois.</p>
+        <label class="campo">Nome
+          <input id="nome-gravacao" placeholder="Ex.: Aula 5 - Cálculo" maxlength="120">
+        </label>
+        <div class="campo">Fonte
+          <div class="segmentos" id="fonte">
+            <button data-v="computador">Computador</button>
+            <button data-v="microfone">Microfone</button>
+            <button data-v="ambos">Ambos</button>
+          </div>
+        </div>
+        <button id="iniciar" class="botao primario grande">● Iniciar gravação</button>
+      </div>
+
+      <div class="cartao">
+        <h2>Enviar</h2>
+        <p class="sub">Vídeo ou áudio do computador (até 5 de uma vez, até 6 h cada) ou um link público do YouTube.</p>
+        <button id="escolher" class="botao grande">Escolher arquivo…</button>
+        <div class="ou"><span>ou</span></div>
+        <form id="form-link" class="linha">
+          <input id="link" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off">
+          <button class="botao primario">Transcrever</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="modo">
+      <span>Resultado:</span>
+      <div class="segmentos" id="modo">
+        <button data-v="notas">Texto e notas</button>
+        <button data-v="texto">Só o texto</button>
+      </div>
+    </div>
+
+    <div class="lista-topo">
+      <h2>Transcrições</h2>
+      <input id="busca" type="search" placeholder="Buscar em títulos, textos e notas…">
+    </div>
+    <ul id="lista" class="lista"></ul>
+    <p id="lista-vazia" class="vazio" hidden>Nenhuma transcrição ainda.</p>
+  </section>
+
+  <!-- ============ GRAVANDO ============ -->
+  <section id="tela-gravando" class="tela" hidden>
+    <div class="gravando">
+      <div class="gravando-topo">
+        <span class="ponto" id="ponto"></span>
+        <h2 id="grav-nome"></h2>
+      </div>
+      <div class="relogio" id="relogio">00:00:00</div>
+      <div class="medidor"><div id="medidor"></div></div>
+      <p id="grav-erro" class="erro" hidden></p>
+      <label class="campo">Anotações (viram pistas para as notas)
+        <textarea id="anotacoes" rows="7" placeholder="Escreva o que achar importante…"></textarea>
+      </label>
+      <div class="momentos" id="momentos"></div>
+      <div class="botoes">
+        <button id="marcar" class="botao">⚑ Marcar momento <kbd>Ctrl+M</kbd></button>
+        <button id="pausar" class="botao">❚❚ Pausar</button>
+        <button id="encerrar" class="botao primario">■ Encerrar e transcrever</button>
+        <button id="descartar" class="botao perigo">Descartar</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ RESULTADO ============ -->
+  <section id="tela-resultado" class="tela" hidden>
+    <div class="res-topo">
+      <div>
+        <h1 id="res-titulo"></h1>
+        <p class="sub" id="res-meta"></p>
+      </div>
+      <div class="botoes">
+        <button id="res-copiar" class="botao">Copiar</button>
+        <button id="res-drive" class="botao">Salvar no Drive</button>
+        <button id="res-pasta" class="botao">Abrir pasta</button>
+        <button id="res-apagar" class="botao perigo">Apagar</button>
+      </div>
+    </div>
+    <p id="res-doc" class="info" hidden></p>
+    <div class="abas">
+      <button data-aba="notas" class="ativa">Notas de estudo</button>
+      <button data-aba="texto">Transcrição</button>
+    </div>
+    <div id="aba-notas" class="aba"></div>
+    <div id="aba-texto" class="aba transcricao" hidden></div>
+  </section>
+</main>
+
+<!-- ============ ESCOLHER PASTA ============ -->
+<div id="modal-pasta" class="modal" hidden>
+  <div class="modal-caixa">
+    <div class="modal-topo">
+      <h2>Salvar no Google Drive</h2>
+      <button class="fechar" id="pasta-fechar" title="Fechar">✕</button>
+    </div>
+    <nav id="trilha" class="trilha"></nav>
+    <form id="form-busca-pasta" class="linha">
+      <input id="busca-pasta" type="search" placeholder="Buscar pasta pelo nome…">
+      <button class="botao">Buscar</button>
+    </form>
+    <ul id="pastas" class="pastas"></ul>
+    <form id="form-nova-pasta" class="linha">
+      <input id="nova-pasta" placeholder="Nova pasta aqui…">
+      <button class="botao">Criar</button>
+    </form>
+    <p id="pasta-erro" class="erro" hidden></p>
+    <div class="modal-rodape">
+      <button id="pasta-desconectar" class="link-botao">Desconectar conta</button>
+      <button id="pasta-salvar" class="botao primario">Salvar aqui</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
