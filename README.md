@@ -21,7 +21,22 @@ python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 ```
 
-## Rodar
+## Abrir como um app normal (Windows)
+
+Para criar os atalhos **Transcrição de aulas** na Área de Trabalho e no Menu
+Iniciar, rode uma vez:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File criar_atalho.ps1
+```
+
+Depois disso, é só clicar no atalho. O app abre sem a janela preta do console.
+Se ele já estiver aberto, o clique só traz a janela para frente. Para fixar na
+barra de tarefas, clique com o botão direito no ícone enquanto o app está
+aberto e escolha **Fixar na barra de tarefas**. Se você mudar a pasta do
+projeto de lugar, rode o script de novo.
+
+## Rodar pelo terminal
 
 ```powershell
 .venv\Scripts\python -m app_transcricao

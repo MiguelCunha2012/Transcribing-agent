@@ -266,18 +266,62 @@ class Janela(QMainWindow):
         evento.accept()
 
 
+NOME_INSTANCIA = "transcricao-de-aulas-instancia-unica"
+
+
+def _ja_aberto() -> bool:
+    """Se o app já está aberto, pede para ele aparecer e devolve True."""
+    from PySide6.QtNetwork import QLocalSocket
+    sock = QLocalSocket()
+    sock.connectToServer(NOME_INSTANCIA)
+    if sock.waitForConnected(300):
+        sock.write(b"mostrar")
+        sock.waitForBytesWritten(300)
+        sock.disconnectFromServer()
+        return True
+    return False
+
+
+def _ouvir_outras_instancias(janela: QMainWindow):
+    from PySide6.QtNetwork import QLocalServer
+    QLocalServer.removeServer(NOME_INSTANCIA)  # sobra de um app que fechou mal
+    servidor = QLocalServer(janela)
+
+    def trazer_para_frente():
+        conexao = servidor.nextPendingConnection()
+        if conexao:
+            conexao.close()
+        janela.setWindowState(janela.windowState() & ~Qt.WindowState.WindowMinimized)
+        janela.show()
+        janela.raise_()
+        janela.activateWindow()
+
+    servidor.newConnection.connect(trazer_para_frente)
+    servidor.listen(NOME_INSTANCIA)
+    return servidor
+
+
 def main() -> int:
     config.garantir_pastas()
-    logging.basicConfig(
-        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-        handlers=[logging.FileHandler(config.PASTA_DADOS / "app.log", encoding="utf-8"),
-                  logging.StreamHandler()])
+    manipuladores: list[logging.Handler] = [
+        logging.FileHandler(config.PASTA_DADOS / "app.log", encoding="utf-8")]
+    if sys.stderr is not None:  # com pythonw (sem console) não há stderr
+        manipuladores.append(logging.StreamHandler())
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+                        handlers=manipuladores)
+    if sys.platform == "win32":
+        # Faz a barra de tarefas mostrar o ícone do app, e não o do Python.
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("TranscricaoDeAulas.App")
     app = QApplication(sys.argv)
     app.setApplicationName("Transcrição de aulas")
-    icone = PASTA_UI / "icone.svg"
+    if _ja_aberto():
+        return 0
+    icone = PASTA_UI / ("icone.ico" if sys.platform == "win32" else "icone.svg")
     if icone.exists():
         app.setWindowIcon(QIcon(str(icone)))
     janela = Janela()
+    servidor = _ouvir_outras_instancias(janela)  # noqa: F841 (precisa ficar vivo)
     janela.show()
     return app.exec()
 
