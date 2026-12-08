@@ -5,7 +5,7 @@ numa pasta que o app não criou.
 
 Configuração: crie um "ID do cliente OAuth" do tipo "App para computador" no
 Google Cloud, baixe o JSON e salve como `credentials.json` na raiz do projeto
-(ou em ~/.assistente_transcricoes/).
+(ou em ~/.transcricao_aulas/).
 """
 from __future__ import annotations
 

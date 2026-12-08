@@ -39,8 +39,8 @@ def test_secoes_md_html_e_titulo():
 
 
 def test_busca_sem_acento_e_nomes_repetidos(pastas):
-    guardar.salvar({"nome": "Aula de Física", "transcricao": "energia"})
-    guardar.salvar({"nome": "Outra", "transcricao": "nada", "notas": {"resumo": "Óptica"}})
+    guardar.salvar({"nome": "Aula de Física", "origem": "arquivo", "transcricao": "energia"})
+    guardar.salvar({"nome": "Outra", "origem": "youtube", "transcricao": "nada", "notas": {"resumo": "Óptica"}})
     assert [d["nome"] for d in guardar.buscar("fisica")] == ["Aula de Física"]
     assert [d["nome"] for d in guardar.buscar("OPTICA")] == ["Outra"]
 
@@ -183,3 +183,11 @@ def test_duracao_youtube_video_privado(monkeypatch):
     monkeypatch.setattr(config, "modelos", lambda: ["a", "b"])
     with pytest.raises(gemini.GeminiErro, match="públicos"):
         youtube.duracao("xxxxxxxxxxx")
+
+
+def test_ignora_arquivos_de_outro_app(pastas):
+    from app_transcricao import config
+    alheio = {"id": "b" * 32, "titulo": "Do Thurmond", "duracao": "31 min", "origem": "youtube"}
+    (config.PASTA_DADOS / f"{'b' * 32}.json").write_text(json.dumps(alheio), encoding="utf-8")
+    guardar.salvar({"nome": "Minha", "origem": "arquivo"})
+    assert [d["nome"] for d in guardar.todas()] == ["Minha"]

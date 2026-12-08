@@ -84,11 +84,19 @@ def todas() -> list[dict]:
             continue
         try:
             with open(arq, encoding="utf-8") as f:
-                saida.append(json.load(f))
+                dados = json.load(f)
         except (OSError, json.JSONDecodeError):
             continue
+        if eh_deste_app(dados):
+            saida.append(dados)
     saida.sort(key=lambda d: d.get("criado_em", ""), reverse=True)
     return saida
+
+
+def eh_deste_app(dados) -> bool:
+    """Ignora arquivos que não são deste app (por exemplo, de outro programa na mesma pasta)."""
+    return (isinstance(dados, dict) and isinstance(dados.get("nome"), str) and dados.get("nome")
+            and dados.get("origem") in ("gravacao", "arquivo", "youtube"))
 
 
 def _normal(texto: str) -> str:

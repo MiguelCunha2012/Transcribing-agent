@@ -14,7 +14,7 @@ load_dotenv(ARQUIVO_ENV)
 # Áudio: sempre 16 kHz, 1 canal, 16 bits (formato de fala do Gemini; 1 h ≈ 115 MB).
 TAXA = 16000
 
-PASTA_DADOS = Path(os.environ.get("TRANSCRICOES_DADOS") or Path.home() / ".assistente_transcricoes")
+PASTA_DADOS = Path(os.environ.get("TRANSCRICOES_DADOS") or Path.home() / ".transcricao_aulas")
 PASTA_SAIDAS = Path(os.environ.get("TRANSCRICOES_SAIDAS") or Path.home() / "Documents") / "Transcrições"
 
 # O lite fica por último: em 03/12/2026, quatro modelos deram 503 ao mesmo tempo e só ele respondeu.

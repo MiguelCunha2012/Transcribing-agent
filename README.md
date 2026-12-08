@@ -75,9 +75,9 @@ criou.
 
 | O quê | Onde |
 |---|---|
-| Cada transcrição (texto, notas, momentos, link do Docs) | `~/.assistente_transcricoes/<id>.json` |
-| Preferências (última pasta do computador e do Drive, modo, fonte) | `~/.assistente_transcricoes/preferencias.json` |
-| Log | `~/.assistente_transcricoes/app.log` |
+| Cada transcrição (texto, notas, momentos, link do Docs) | `~/.transcricao_aulas/<id>.json` |
+| Preferências (última pasta do computador e do Drive, modo, fonte) | `~/.transcricao_aulas/preferencias.json` |
+| Log | `~/.transcricao_aulas/app.log` |
 | Word | Na pasta que você escolher: `AAAA-MM-DD - título.docx` |
 | Áudio de uma gravação que falhou | `~/Documents/Transcrições/*.wav` (apagado quando der certo) |
 

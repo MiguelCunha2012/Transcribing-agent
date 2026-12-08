@@ -36,7 +36,8 @@ function hms(s) {
   return `${p(Math.floor(s / 3600))}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`;
 }
 function duracaoCurta(s) {
-  if (!s) return "";
+  s = Number(s);
+  if (!Number.isFinite(s) || s <= 0) return "";
   const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
   return h ? `${h} h ${String(m).padStart(2, "0")} min` : `${Math.max(1, m)} min`;
 }
@@ -102,7 +103,7 @@ function desenharLista() {
   const ul = $("#lista");
   const itens = [...estado.itens.values()].sort((a, b) => (b.criado_em || "").localeCompare(a.criado_em || ""));
   $("#lista-vazia").hidden = itens.length > 0;
-  $("#lista-vazia").textContent = estado.busca ? "Nada encontrado." : "Nenhuma transcrição ainda.";
+  $("#lista-vazia").textContent = estado.busca ? `Nenhuma transcrição encontrada para "${estado.busca}".` : "Sem transcrições";
   ul.innerHTML = itens.map(desenharItem).join("");
 }
 
