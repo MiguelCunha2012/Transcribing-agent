@@ -284,7 +284,6 @@ class Gerente:
             if tem_vez:
                 self._vez.release()
                 tem_vez = False
-            dados["md"] = str(guardar.salvar_md(dados, notas.markdown(dados)))
             # Deu certo: o áudio temporário e o .wav guardado são apagados.
             if raw_tmp:
                 Path(raw_tmp).unlink(missing_ok=True)

@@ -8,3 +8,4 @@ httpx
 python-dotenv
 google-auth
 google-auth-oauthlib
+python-docx

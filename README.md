@@ -11,8 +11,16 @@ Você pode trazer o conteúdo de três jeitos:
 
 Depois disso o caminho é um só. O Gemini transcreve com `[HH:MM:SS]`. O app
 conserta os tempos. O Gemini monta as notas de estudo (resumo, assuntos,
-conceitos, perguntas e tarefas). O resultado é salvo em `.json` e `.md` e, se
-você quiser, vai para o Google Docs.
+conceitos, perguntas e tarefas).
+
+Quando a transcrição termina, você escolhe onde guardar:
+
+- **Salvar no computador:** abre a janela do Windows para você escolher (ou criar) a
+  pasta, por exemplo `Transcrições\Cálculo`. O arquivo sai em **Word (.docx)**,
+  com as notas e a transcrição. O app lembra a última pasta usada.
+- **Salvar no Drive:** vira um Google Docs na pasta do Drive que você escolher.
+
+Dá para usar as duas opções na mesma transcrição.
 
 ## Instalar
 
@@ -58,7 +66,7 @@ copie o `.env.example` para `.env` e preencha a chave lá.
 2. Crie um **ID do cliente OAuth** do tipo **App para computador**.
 3. Baixe o JSON e salve como `credentials.json` na raiz do projeto.
 
-Com isso, o botão **Salvar no Drive** aparece na tela do resultado. Na
+Com isso, o botão **Salvar no Drive** passa a funcionar. Na
 primeira vez, o navegador abre para você autorizar. O app pede o escopo do
 Drive completo, porque o `drive.file` não deixa salvar numa pasta que o app não
 criou.
@@ -68,10 +76,10 @@ criou.
 | O quê | Onde |
 |---|---|
 | Cada transcrição (texto, notas, momentos, link do Docs) | `~/.assistente_transcricoes/<id>.json` |
-| Preferências (última pasta do Drive, modo, fonte) | `~/.assistente_transcricoes/preferencias.json` |
+| Preferências (última pasta do computador e do Drive, modo, fonte) | `~/.assistente_transcricoes/preferencias.json` |
 | Log | `~/.assistente_transcricoes/app.log` |
-| Texto legível | `~/Documents/Transcrições/AAAA-MM-DD - nome.md` |
-| Áudio de uma gravação que falhou | `.wav` na mesma pasta (apagado quando der certo) |
+| Word | Na pasta que você escolher: `AAAA-MM-DD - título.docx` |
+| Áudio de uma gravação que falhou | `~/Documents/Transcrições/*.wav` (apagado quando der certo) |
 
 Para mudar as pastas, use `TRANSCRICOES_DADOS` e `TRANSCRICOES_SAIDAS` no `.env`.
 
@@ -83,7 +91,8 @@ app_transcricao/
 ├── config.py         # chave, modelos, pastas (TAXA = 16 kHz)
 ├── gemini.py         # cliente, troca de modelo, esperas, recusas
 ├── transcrever.py    # partes, continuação de resposta cortada, _arrumar
-├── notas.py          # molde pydantic, secoes(), .md e HTML do Docs
+├── notas.py          # molde pydantic, secoes() e HTML do Docs
+├── word.py           # gera o .docx a partir das mesmas seções
 ├── guardar.py        # .json atômico, busca sem acento, preferências
 ├── drive.py          # pastas e upload como Google Docs
 ├── trabalhos.py      # fila (um pedido ao Gemini por vez), fases, Tentar de novo

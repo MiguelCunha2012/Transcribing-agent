@@ -56,10 +56,21 @@ def salvar(dados: dict) -> dict:
 
 def ler(id_: str) -> dict | None:
     try:
-        with open(_caminho(id_), encoding="utf-8") as f:
-            return json.load(f)
-    except (FileNotFoundError, ValueError, json.JSONDecodeError):
+        caminho = _caminho(id_)
+    except ValueError:
         return None
+    for tentativa in range(50):
+        try:
+            with open(caminho, encoding="utf-8") as f:
+                return json.load(f)
+        except PermissionError:
+            # No Windows, ler no exato instante da troca atômica é recusado: tenta de novo.
+            if tentativa == 49:
+                raise
+            time.sleep(0.02)
+        except (FileNotFoundError, json.JSONDecodeError):
+            return None
+    return None
 
 
 def apagar(id_: str) -> None:
@@ -112,16 +123,6 @@ def caminho_livre(pasta: Path, base: str, extensao: str, atual: str | None = Non
         candidato = pasta / f"{base} ({n}){extensao}"
         n += 1
     return candidato
-
-
-def salvar_md(dados: dict, texto_md: str) -> Path:
-    data = (dados.get("criado_em") or datetime.now().isoformat())[:10]
-    base = nome_arquivo(f"{data} - {dados.get('nome') or 'Transcrição'}")
-    destino = caminho_livre(config.PASTA_SAIDAS, base, ".md", dados.get("md"))
-    temp = destino.with_suffix(".md.tmp")
-    temp.write_text(texto_md, encoding="utf-8")
-    os.replace(temp, destino)
-    return destino
 
 
 # --------------------------------------------------------------------------- preferências

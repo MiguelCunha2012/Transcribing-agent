@@ -104,13 +104,16 @@
         <p class="sub" id="res-meta"></p>
       </div>
       <div class="botoes">
+        <button id="res-local" class="botao primario" title="Escolha uma pasta do computador; o arquivo sai em Word (.docx)">💾 Salvar no computador</button>
+        <button id="res-drive" class="botao">☁ Salvar no Drive</button>
         <button id="res-copiar" class="botao">Copiar</button>
-        <button id="res-drive" class="botao">Salvar no Drive</button>
-        <button id="res-pasta" class="botao">Abrir pasta</button>
         <button id="res-apagar" class="botao perigo">Apagar</button>
       </div>
     </div>
-    <p id="res-doc" class="info" hidden></p>
+    <div class="salvos">
+      <p id="res-arquivo" class="info" hidden></p>
+      <p id="res-doc" class="info" hidden></p>
+    </div>
     <div class="abas">
       <button data-aba="notas" class="ativa">Notas de estudo</button>
       <button data-aba="texto">Transcrição</button>

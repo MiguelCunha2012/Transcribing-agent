@@ -18,7 +18,7 @@ from PySide6.QtWebEngineCore import QWebEnginePage
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QMessageBox
 
-from . import config, drive, guardar, notas
+from . import config, drive, guardar, notas, word
 from .entradas import arquivo
 from .trabalhos import Gerente
 
@@ -182,11 +182,44 @@ class Ponte(QObject):
         if url.startswith(("https://", "http://")):
             QDesktopServices.openUrl(QUrl(url))
 
+    # ------------------------------------------------------------ salvar no computador
+    @Slot(str, result=str)
+    def salvar_local(self, id_: str) -> str:
+        """Abre a janela do sistema para escolher (ou criar) a pasta e salva o Word lá."""
+        dados = guardar.ler(id_)
+        if dados is None or not dados.get("transcricao"):
+            return _erro("Transcrição não encontrada.")
+        inicio = guardar.preferencias().get("pasta_local") or ""
+        if not inicio or not Path(inicio).is_dir():
+            inicio = str(Path.home() / "Documents")
+        pasta = QFileDialog.getExistingDirectory(
+            self.janela, "Escolha a pasta onde salvar o Word (dá para criar uma pasta nova aqui)", inicio)
+        if not pasta:
+            return _ok(cancelado=True)
+        try:
+            caminho = word.salvar(dados, Path(pasta))
+        except (word.ArquivoEmUso, FileNotFoundError) as e:
+            return _erro(str(e))
+        except OSError as e:
+            log.exception("Falha ao salvar o Word")
+            return _erro(f"Não consegui salvar o arquivo: {e}")
+        dados["arquivo_local"] = str(caminho)
+        guardar.salvar(dados)
+        guardar.salvar_preferencia("pasta_local", pasta)
+        self.evento.emit(_json({"tipo": "trabalho", "item": self.gerente.resumo(dados)}))
+        return _ok(caminho=str(caminho), pasta=pasta)
+
+    @Slot(str)
+    def abrir_arquivo_local(self, id_: str) -> None:
+        dados = guardar.ler(id_)
+        if dados and dados.get("arquivo_local") and Path(dados["arquivo_local"]).exists():
+            QDesktopServices.openUrl(QUrl.fromLocalFile(dados["arquivo_local"]))
+
     @Slot(str)
     def mostrar_arquivo(self, id_: str) -> None:
         dados = guardar.ler(id_)
-        if dados and dados.get("md") and Path(dados["md"]).exists():
-            QDesktopServices.openUrl(QUrl.fromLocalFile(str(Path(dados["md"]).parent)))
+        if dados and dados.get("arquivo_local") and Path(dados["arquivo_local"]).parent.exists():
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(Path(dados["arquivo_local"]).parent)))
 
     # ------------------------------------------------------------ Drive
     @Slot(str)

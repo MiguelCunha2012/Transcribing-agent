@@ -107,7 +107,8 @@ function desenharLista() {
 }
 
 function desenharItem(i) {
-  const meta = [dataCurta(i.criado_em), duracaoCurta(i.duracao), i.modo === "texto" && i.fase === "concluida" && !i.tem_notas ? "só o texto" : ""]
+  const meta = [dataCurta(i.criado_em), duracaoCurta(i.duracao), i.modo === "texto" && i.fase === "concluida" && !i.tem_notas ? "só o texto" : "",
+    i.arquivo_local ? "💾 no computador" : "", i.doc_url ? "☁ no Drive" : ""]
     .filter(Boolean).join(" · ");
   let selo = "", msg = "", acoes = "", clicavel = false;
   switch (i.fase) {
@@ -302,8 +303,17 @@ function desenharResultado() {
   $("#res-meta").innerHTML = [esc(origem), esc(dataCurta(it.criado_em)), esc(duracaoCurta(it.duracao)),
     it.url ? `<a href="${esc(it.url)}">${esc(it.url)}</a>` : ""].filter(Boolean).join(" · ");
   $("#res-doc").hidden = !it.doc_url;
-  if (it.doc_url) $("#res-doc").innerHTML = `Salvo no Google Docs: <a href="${esc(it.doc_url)}">abrir documento</a>`;
-  $("#res-drive").hidden = !estado.drive;
+  if (it.doc_url) $("#res-doc").innerHTML = `☁ Salvo no Google Docs: <a href="${esc(it.doc_url)}">abrir documento</a>`;
+  $("#res-arquivo").hidden = !it.arquivo_local;
+  if (it.arquivo_local) {
+    $("#res-arquivo").innerHTML = `💾 Salvo em <code>${esc(it.arquivo_local)}</code> — ` +
+      `<button class="link-botao" id="abrir-word">abrir no Word</button> · <button class="link-botao" id="abrir-pasta">abrir pasta</button>`;
+    $("#abrir-word").addEventListener("click", () => ponte.abrir_arquivo_local(it.id));
+    $("#abrir-pasta").addEventListener("click", () => ponte.mostrar_arquivo(it.id));
+  }
+  const pronto = !!it.transcricao && it.fase !== "processando";
+  $("#res-local").disabled = !pronto;
+  $("#res-drive").disabled = !pronto;
 
   // Notas
   const ocupado = it.fase === "processando";
@@ -360,7 +370,14 @@ $("#res-copiar").addEventListener("click", () => {
   ponte.copiar(notas && it.secoes.length ? textoNotas(it) : it.transcricao || "");
   avisar(notas && it.secoes.length ? "Notas copiadas." : "Transcrição copiada.");
 });
-$("#res-pasta").addEventListener("click", () => ponte.mostrar_arquivo(estado.atual.id));
+$("#res-local").addEventListener("click", async () => {
+  const r = await chamar("salvar_local", estado.atual.id);
+  if (!r.ok) return avisar(r.erro);
+  if (r.cancelado) return;
+  estado.atual.arquivo_local = r.caminho;
+  desenharResultado();
+  avisar("Word salvo na pasta escolhida.");
+});
 $("#res-apagar").addEventListener("click", () => {
   if (!confirm("Apagar esta transcrição? O arquivo .md na pasta de saídas continua lá.")) return;
   ponte.apagar(estado.atual.id);
@@ -370,6 +387,9 @@ $("#res-apagar").addEventListener("click", () => {
 
 /* ------------------------------------------------------------ Drive */
 $("#res-drive").addEventListener("click", () => {
+  if (!estado.drive) {
+    return avisar("Para salvar no Drive, coloque o credentials.json do Google na pasta do app (veja o README) e reabra o app.");
+  }
   $("#modal-pasta").hidden = false;
   $("#pasta-erro").hidden = true;
   $("#pastas").innerHTML = `<li class="vazio">Carregando… (na primeira vez, o navegador abre para você autorizar)</li>`;

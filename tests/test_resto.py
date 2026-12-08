@@ -34,8 +34,6 @@ def test_secoes_md_html_e_titulo():
     assert titulos == ["Resumo", "Regra da potência", "Conceitos", "Perguntas para revisar", "Tarefas",
                        "Momentos marcados", "Anotações"]
     assert notas.titulo_doc(dados) == "2026-12-07 - Derivadas - básico"
-    md = notas.markdown(dados)
-    assert "&t=70s" in md and "## Transcrição" in md
     h = notas.html_doc(dados)
     assert "&lt;b&gt;" in h and "<h2>Conceitos</h2>" in h
 
@@ -45,9 +43,6 @@ def test_busca_sem_acento_e_nomes_repetidos(pastas):
     guardar.salvar({"nome": "Outra", "transcricao": "nada", "notas": {"resumo": "Óptica"}})
     assert [d["nome"] for d in guardar.buscar("fisica")] == ["Aula de Física"]
     assert [d["nome"] for d in guardar.buscar("OPTICA")] == ["Outra"]
-    a = guardar.salvar_md({"nome": "x", "criado_em": "2026-12-07"}, "a")
-    b = guardar.salvar_md({"nome": "x", "criado_em": "2026-12-07"}, "b")
-    assert a.name == "2026-12-07 - x.md" and b.name == "2026-12-07 - x (2).md"
 
 
 def _esperar(gerente, id_, fases=("concluida", "erro", "cancelada")):
@@ -77,7 +72,6 @@ def test_arquivo_ponta_a_ponta(pastas, monkeypatch):
     assert d["fase"] == "concluida", d
     assert d["transcricao"] == "[00:00:01] Olá\n[00:00:20] Tchau"
     assert d["notas"]["titulo"].startswith("Derivadas") and d["nova"]
-    assert (pastas / "saidas").glob("*.md")
     assert any(e["item"]["etapa"] == "Na fila" for e in eventos if e["tipo"] == "trabalho")
     assert not list((pastas / "dados" / "tmp").glob("*.raw"))
 
@@ -145,3 +139,47 @@ def test_interrompida_vira_erro_com_wav(pastas):
     d = guardar.ler(d["id"])
     assert d["fase"] == "erro" and d["pode_repetir"] and d["wav"].endswith(".wav")
     assert not arq.exists()
+
+
+def test_duracao_youtube_pula_modelo_desligado(monkeypatch):
+    from google.genai import errors
+
+    from app_transcricao import config
+
+    class Contagem:
+        total_tokens = 25476
+
+    class Cli:
+        chamadas = []
+
+        class models:  # noqa: N801
+            @staticmethod
+            def count_tokens(model, contents):
+                Cli.chamadas.append(model)
+                if model == "velho":
+                    raise errors.ClientError(404, {"error": {"code": 404, "status": "NOT_FOUND",
+                                                             "message": "models/velho is not found for API version v1"}})
+                return Contagem()
+
+    monkeypatch.setattr(gemini, "cliente", lambda: Cli)
+    monkeypatch.setattr(config, "modelos", lambda: ["velho", "novo"])
+    assert round(youtube.duracao("3L5WKDe_mdo")) == 760
+    assert Cli.chamadas == ["velho", "novo"]
+
+
+def test_duracao_youtube_video_privado(monkeypatch):
+    import pytest
+    from google.genai import errors
+
+    from app_transcricao import config
+
+    class Cli:
+        class models:  # noqa: N801
+            @staticmethod
+            def count_tokens(model, contents):
+                raise errors.ClientError(403, {"error": {"code": 403, "message": "video not accessible"}})
+
+    monkeypatch.setattr(gemini, "cliente", lambda: Cli)
+    monkeypatch.setattr(config, "modelos", lambda: ["a", "b"])
+    with pytest.raises(gemini.GeminiErro, match="públicos"):
+        youtube.duracao("xxxxxxxxxxx")

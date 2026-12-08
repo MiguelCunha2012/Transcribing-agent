@@ -1,5 +1,5 @@
 """Notas de estudo: molde pydantic, instrução, e uma lista de seções usada pela tela,
-pelo .md e pelo Google Docs (por isso nunca ficam diferentes)."""
+pelo Word e pelo Google Docs (por isso nunca ficam diferentes)."""
 from __future__ import annotations
 
 import html
@@ -144,28 +144,6 @@ def link_tempo(dados: dict, segundos: int | None) -> str | None:
     if segundos is None or not dados.get("video_id"):
         return None
     return f"https://www.youtube.com/watch?v={dados['video_id']}&t={int(segundos)}s"
-
-
-def markdown(dados: dict) -> str:
-    linhas = [f"# {titulo_doc(dados)}", ""]
-    if dados.get("url"):
-        linhas += [f"Fonte: {dados['url']}", ""]
-    for s in secoes(dados):
-        titulo = s["titulo"]
-        if s["tempo"] is not None:
-            link = link_tempo(dados, s["tempo"])
-            titulo += f" ([{hms(s['tempo'])}]({link}))" if link else f" ({hms(s['tempo'])})"
-        linhas += [f"## {titulo}", ""]
-        linhas += [p + "\n" for p in s["paragrafos"]]
-        for item in s["itens"]:
-            linhas.append(f"- {item['texto']}")
-            linhas += [f"  - {d}" for d in item["detalhes"]]
-        if s["itens"]:
-            linhas.append("")
-    linhas += ["## Transcrição", ""]
-    for linha in (dados.get("transcricao") or "").splitlines():
-        linhas += [linha, ""]
-    return "\n".join(linhas).rstrip() + "\n"
 
 
 def html_doc(dados: dict) -> str:

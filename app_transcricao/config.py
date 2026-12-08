@@ -18,10 +18,12 @@ PASTA_DADOS = Path(os.environ.get("TRANSCRICOES_DADOS") or Path.home() / ".assis
 PASTA_SAIDAS = Path(os.environ.get("TRANSCRICOES_SAIDAS") or Path.home() / "Documents") / "Transcrições"
 
 # O lite fica por último: em 03/12/2026, quatro modelos deram 503 ao mesmo tempo e só ele respondeu.
+# Cada modelo tem cota diária própria no plano gratuito, então mais modelos = mais folga.
+# (O gemini-3-flash-preview foi desligado pelo Google em dez/2026: dá 404.)
 MODELOS_PADRAO = [
-    "gemini-3-flash-preview",
     "gemini-3.5-flash",
     "gemini-3.8-flash",
+    "gemini-3.7-flash",
     "gemini-3.5-flash-lite",
 ]
 

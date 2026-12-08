@@ -56,17 +56,30 @@ def _parte(codigo: str, inicio: float, fim: float | None, fps: float) -> types.P
 def duracao(codigo: str) -> float:
     """Duração pelo count_tokens, que não conta como pedido na cota diária."""
     cli = gemini.cliente()  # guardado numa variável (ver "client has been closed")
-    try:
-        contagem = cli.models.count_tokens(model=config.modelos()[0],
-                                           contents=[_parte(codigo, 0, None, FPS_CONTAGEM)])
-    except errors.APIError as e:
-        if getattr(e, "code", None) in (400, 403, 404):
-            raise gemini.GeminiErro(
-                "O Gemini não conseguiu abrir este vídeo. Só vídeos públicos funcionam "
-                "(privado, não listado e ao vivo, não). Dica: toque o vídeo e use \"Gravar\" "
-                "com a fonte Computador.", pode_repetir=False) from e
-        raise gemini.GeminiErro(f"Não consegui medir o vídeo: {e}") from e
-    return max(1.0, (contagem.total_tokens - TOKENS_FIXOS) / TOKENS_POR_SEGUNDO)
+    ultimo: Exception | None = None
+    for modelo in config.modelos():
+        try:
+            contagem = cli.models.count_tokens(model=modelo, contents=[_parte(codigo, 0, None, FPS_CONTAGEM)])
+            return max(1.0, (contagem.total_tokens - TOKENS_FIXOS) / TOKENS_POR_SEGUNDO)
+        except errors.APIError as e:
+            ultimo = e
+            log.warning("count_tokens do vídeo %s com %s falhou: %s", codigo, modelo, e)
+            if _problema_do_modelo(e):
+                continue  # modelo desligado/sem suporte: tenta o próximo, não é culpa do vídeo
+            if getattr(e, "code", None) in (400, 403, 404):
+                raise gemini.GeminiErro(
+                    "O Gemini não conseguiu abrir este vídeo. Só vídeos públicos funcionam "
+                    "(privado, não listado e ao vivo, não). Dica: toque o vídeo e use \"Gravar\" "
+                    "com a fonte Computador.", pode_repetir=False) from e
+            raise gemini.GeminiErro(f"Não consegui medir o vídeo: {e}") from e
+    raise gemini.GeminiErro("Nenhum modelo do Gemini da lista está disponível para a sua chave. "
+                            "Confira GEMINI_MODELO_TEXTO no .env.") from ultimo
+
+
+def _problema_do_modelo(e: Exception) -> bool:
+    """404 do modelo ("models/x is not found"), e não do vídeo."""
+    texto = str(e)
+    return getattr(e, "code", None) == 404 and "models/" in texto and "not found" in texto.lower()
 
 
 @dataclass
