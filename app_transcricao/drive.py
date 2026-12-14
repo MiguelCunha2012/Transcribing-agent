@@ -14,8 +14,6 @@ import re
 import threading
 import uuid
 
-import httpx
-
 from . import config
 
 ESCOPOS = ["https://www.googleapis.com/auth/drive"]
@@ -86,6 +84,7 @@ def desconectar() -> None:
 
 
 def _pedir(metodo: str, url: str, **kw) -> dict:
+    import httpx
     cab = kw.pop("headers", {})
     cab["Authorization"] = f"Bearer {_token()}"
     r = httpx.request(metodo, url, headers=cab, timeout=60, **kw)

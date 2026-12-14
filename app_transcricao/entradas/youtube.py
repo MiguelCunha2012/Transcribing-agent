@@ -5,9 +5,6 @@ import logging
 import re
 from dataclasses import dataclass
 
-import httpx
-from google.genai import errors, types
-
 from .. import config, gemini
 from ..transcrever import PARTE_VIDEO, dividir
 
@@ -36,6 +33,7 @@ def url(codigo: str) -> str:
 
 def titulo(codigo: str) -> str:
     """Título pelo oEmbed, sem chave nenhuma."""
+    import httpx
     try:
         r = httpx.get("https://www.youtube.com/oembed", params={"format": "json", "url": url(codigo)}, timeout=15)
         if r.status_code == 200:
@@ -45,7 +43,8 @@ def titulo(codigo: str) -> str:
     return f"YouTube {codigo}"
 
 
-def _parte(codigo: str, inicio: float, fim: float | None, fps: float) -> types.Part:
+def _parte(codigo: str, inicio: float, fim: float | None, fps: float):
+    from google.genai import types
     meta = dict(fps=fps)
     if fim is not None:
         meta.update(start_offset=f"{int(inicio)}s", end_offset=f"{int(round(fim))}s")
@@ -55,6 +54,7 @@ def _parte(codigo: str, inicio: float, fim: float | None, fps: float) -> types.P
 
 def duracao(codigo: str) -> float:
     """Duração pelo count_tokens, que não conta como pedido na cota diária."""
+    from google.genai import errors
     cli = gemini.cliente()  # guardado numa variável (ver "client has been closed")
     ultimo: Exception | None = None
     for modelo in config.modelos():

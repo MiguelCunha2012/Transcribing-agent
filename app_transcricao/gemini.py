@@ -12,12 +12,13 @@ from __future__ import annotations
 import logging
 import re
 import threading
-from typing import Any, Callable
-
-from google import genai
-from google.genai import errors, types
+from typing import TYPE_CHECKING, Any, Callable
 
 from . import config
+
+if TYPE_CHECKING:  # o google-genai leva ~0,7 s para carregar: só quando for usado
+    from google import genai
+    from google.genai import types
 
 log = logging.getLogger(__name__)
 
@@ -58,6 +59,7 @@ def cliente() -> genai.Client:
     antes do uso e dava "client has been closed".
     """
     global _cliente, _cliente_chave
+    from google import genai
     chave = config.chave_gemini()
     if not chave:
         raise GeminiErro("Falta a chave do Gemini (GEMINI_API_KEY). Coloque-a nas configurações.",
@@ -96,6 +98,7 @@ def _atraso_pedido(erro: Exception) -> float:
 
 def _classificar(erro: Exception) -> str:
     """'sobrecarga', 'pular' (404/cota do dia), 'esperar' (passageiro) ou 'fatal'."""
+    from google.genai import errors
     if isinstance(erro, errors.APIError):
         codigo = getattr(erro, "code", None)
         texto = str(erro)
@@ -189,6 +192,7 @@ def checar_recusa(texto: str, motivo: str) -> None:
 def config_texto(temperatura: float, **extra: Any) -> types.GenerateContentConfig:
     """Configuração base. `thinking_level="low"` é obrigatório: sem ele o
     pensamento gasta o teto de 65 mil tokens e a transcrição para no meio."""
+    from google.genai import types
     return types.GenerateContentConfig(
         temperature=temperatura,
         max_output_tokens=65536,

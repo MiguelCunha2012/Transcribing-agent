@@ -8,11 +8,12 @@ import time
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Protocol
-
-from google.genai import types
+from typing import TYPE_CHECKING, Callable, Protocol
 
 from . import audio, config, gemini
+
+if TYPE_CHECKING:
+    from google.genai import types
 
 log = logging.getLogger(__name__)
 
@@ -172,6 +173,7 @@ class FonteAudio:
         return dividir(self.duracao, PARTE_AUDIO)
 
     def conteudo(self, inicio, fim):
+        from google.genai import types
         som = audio.ler(self.raw, inicio, fim)
         if not audio.tem_som(som):
             return None
@@ -183,6 +185,7 @@ class FonteAudio:
 
 def _subir(dados: bytes, cancelar: threading.Event | None):
     """Acima de 6 MB o áudio sobe pela Files API e é apagado do Gemini no fim."""
+    from google.genai import types
     cli = gemini.cliente()
     pasta = config.PASTA_DADOS / "tmp"
     pasta.mkdir(parents=True, exist_ok=True)
@@ -262,6 +265,7 @@ def transcrever(fonte: Fonte, *, cancelar: threading.Event | None = None,
 
 def _transcrever_parte(fonte: Fonte, inicio: float, fim: float, contexto: str,
                        cancelar, avisar) -> tuple[list[Linha], bool, bool]:
+    from google.genai import types
     saida: list[Linha] = []
     ini = inicio
     for volta in range(CONTINUACOES + 1):
