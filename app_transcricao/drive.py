@@ -11,10 +11,9 @@ from __future__ import annotations
 
 import json
 import re
-import threading
 import uuid
 
-from . import config
+from . import google_login
 
 ESCOPOS = ["https://www.googleapis.com/auth/drive"]
 API = "https://www.googleapis.com/drive/v3/files"
@@ -22,71 +21,20 @@ UPLOAD = "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&
 PASTA_MIME = "application/vnd.google-apps.folder"
 RE_PASTA = re.compile(r"^[A-Za-z0-9_-]{1,120}$")
 
-_trava = threading.Lock()
-_credenciais = None
+login = google_login.Login("drive", ESCOPOS)
+configurado = google_login.configurado
+conectado = login.conectado
+desconectar = login.desconectar
 
 
 class DriveErro(Exception):
     pass
 
 
-def _arquivo_cliente():
-    for p in (config.RAIZ / "credentials.json", config.PASTA_DADOS / "credentials.json"):
-        if p.exists():
-            return p
-    return None
-
-
-def _arquivo_token():
-    return config.PASTA_DADOS / "token_drive.json"
-
-
-def configurado() -> bool:
-    return _arquivo_cliente() is not None
-
-
-def conectado() -> bool:
-    return _arquivo_token().exists()
-
-
-def _token() -> str:
-    """Token de acesso; na primeira vez abre o navegador para o usuário autorizar."""
-    global _credenciais
-    from google.auth.transport.requests import Request
-    from google.oauth2.credentials import Credentials
-
-    with _trava:
-        if _credenciais is None and _arquivo_token().exists():
-            _credenciais = Credentials.from_authorized_user_file(str(_arquivo_token()), ESCOPOS)
-        if _credenciais and _credenciais.valid:
-            return _credenciais.token
-        if _credenciais and _credenciais.expired and _credenciais.refresh_token:
-            try:
-                _credenciais.refresh(Request())
-            except Exception:  # noqa: BLE001
-                _credenciais = None
-        if not (_credenciais and _credenciais.valid):
-            cliente = _arquivo_cliente()
-            if cliente is None:
-                raise DriveErro("Falta o credentials.json do Google (veja o README).")
-            from google_auth_oauthlib.flow import InstalledAppFlow
-            fluxo = InstalledAppFlow.from_client_secrets_file(str(cliente), ESCOPOS)
-            _credenciais = fluxo.run_local_server(port=0, open_browser=True)
-        _arquivo_token().write_text(_credenciais.to_json(), encoding="utf-8")
-        return _credenciais.token
-
-
-def desconectar() -> None:
-    global _credenciais
-    with _trava:
-        _credenciais = None
-        _arquivo_token().unlink(missing_ok=True)
-
-
 def _pedir(metodo: str, url: str, **kw) -> dict:
     import httpx
     cab = kw.pop("headers", {})
-    cab["Authorization"] = f"Bearer {_token()}"
+    cab["Authorization"] = f"Bearer {login.token()}"
     r = httpx.request(metodo, url, headers=cab, timeout=60, **kw)
     if r.status_code >= 400:
         raise DriveErro(f"O Drive respondeu {r.status_code}: {r.text[:300]}")

@@ -16,6 +16,9 @@ const estado = {
   busca: "",
   pasta: { id: "root", name: "Meu Drive" },
   pastaPreferida: null,
+  agenda: null,       // última resposta da agenda
+  gravados: new Map(), // id do compromisso -> transcrição dele
+  fimReuniao: null,   // horário em que a reunião gravada deveria acabar
 };
 
 function chamar(nome, ...args) {
@@ -89,11 +92,107 @@ async function iniciar() {
   // Se havia uma gravação aberta (página recarregada), volta para ela.
   const grav = [...estado.itens.values()].find((i) => i.fase === "gravando" || i.fase === "pausada");
   if (grav) abrirGravacao(grav);
+  ponte.agenda_carregar();
+  setInterval(() => ponte.agenda_carregar(), 5 * 60 * 1000);
+  setInterval(desenharAgenda, 30 * 1000); // "agora" e "em 5 min" andam sozinhos
 }
+
+/* ------------------------------------------------------------ agenda */
+function lembrarGravado(i) {
+  if (i.evento) estado.gravados.set(i.evento.id, i);
+}
+function horaCurta(iso) {
+  return new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+}
+
+function desenharAgenda() {
+  const a = estado.agenda;
+  if (!a) return;
+  const conectada = a.estado === "ok";
+  $("#agenda-desconectar").hidden = !conectada;
+  $("#agenda-aviso").hidden = !a.aviso;
+  $("#agenda-aviso").textContent = a.aviso || "";
+  $("#agenda-quando").textContent = conectada && a.atualizado_em ? `Atualizada às ${horaCurta(a.atualizado_em)}` : "";
+  const corpo = $("#agenda-corpo");
+  if (a.estado === "sem_credencial") {
+    corpo.innerHTML = `<div class="agenda-vazia">Para ver suas reuniões aqui, coloque o credentials.json do Google na pasta do app (passo a passo no README) e clique em Atualizar.</div>`;
+    return;
+  }
+  if (!conectada) {
+    corpo.innerHTML = `<div class="agenda-vazia"><span>Veja suas reuniões e grave com um clique. O app só lê a agenda, não altera nada.</span>
+      <button class="botao primario" data-agenda="conectar" ${a.conectando ? "disabled" : ""}>${a.conectando ? "Autorize no navegador…" : "Conectar Google Agenda"}</button></div>`;
+    return;
+  }
+  const agora = new Date(), hoje = agora.toDateString();
+  const grupos = [["Hoje", []], ["Amanhã", []]];
+  a.eventos.forEach((ev) => {
+    const dia = new Date(ev.inicio);
+    grupos[dia <= agora || dia.toDateString() === hoje ? 0 : 1][1].push(ev);
+  });
+  corpo.innerHTML = grupos.map(([nome, evs]) => `<h3>${nome}</h3>` + (evs.length
+    ? `<ul class="compromissos">${evs.map((ev) => desenharCompromisso(ev, agora)).join("")}</ul>`
+    : `<p class="info">Nenhuma reunião.</p>`)).join("");
+}
+
+function desenharCompromisso(ev, agora) {
+  const faltam = Math.ceil((new Date(ev.inicio) - agora) / 60000);
+  const passou = new Date(ev.fim) <= agora;
+  const g = estado.gravados.get(ev.id);
+  let selo = "";
+  if (!passou && faltam <= 0) selo = `<span class="selo agora">Agora</span>`;
+  else if (faltam > 0 && faltam <= 15) selo = `<span class="selo andando">Em ${faltam} min</span>`;
+  const gente = ev.participantes.length > 3
+    ? `${ev.participantes.slice(0, 3).join(", ")} e mais ${ev.participantes.length - 3}` : ev.participantes.join(", ");
+  const gravar = `<button class="botao mini" data-agenda="gravar">${g ? "Gravar de novo" : "● Gravar"}</button>`;
+  const entrar = ev.link ? `<button class="botao mini primario" data-agenda="entrar">Entrar e gravar</button>` : "";
+  let acoes;
+  if (g && ["gravando", "pausada", "processando"].includes(g.fase)) {
+    acoes = `<span class="info">${g.fase === "processando" ? "Transcrevendo…" : "Gravando…"}</span>`;
+  } else if (g && g.tem_texto) {
+    acoes = `<button class="botao mini" data-agenda="ver">Ver transcrição</button>` + (passou ? "" : gravar);
+  } else {
+    acoes = passou ? "" : gravar + entrar;
+  }
+  return `<li class="compromisso ${passou ? "passou" : ""}" data-id="${esc(ev.id)}">
+    <span class="hora">${horaCurta(ev.inicio)} – ${horaCurta(ev.fim)}</span>
+    <div class="corpo"><div class="nome">${esc(ev.titulo)}${selo}</div>
+      <div class="meta">${esc([ev.servico, gente].filter(Boolean).join(" · "))}</div></div>
+    <div class="acoes">${acoes}</div></li>`;
+}
+
+$("#agenda-corpo").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-agenda]");
+  if (!b) return;
+  const acao = b.dataset.agenda;
+  if (acao === "conectar") {
+    estado.agenda = { ...estado.agenda, conectando: true, aviso: null };
+    desenharAgenda();
+    return ponte.agenda_conectar();
+  }
+  const id = b.closest("[data-id]").dataset.id;
+  if (acao === "ver") return abrirResultado(estado.gravados.get(id).id);
+  b.disabled = true;
+  const r = await chamar("gravar_evento", id, estado.modo, acao === "entrar");
+  b.disabled = false;
+  if (!r.ok) return avisar(r.erro);
+  estado.itens.set(r.item.id, r.item);
+  lembrarGravado(r.item);
+  abrirGravacao(r.item);
+});
+$("#agenda-atualizar").addEventListener("click", () => {
+  $("#agenda-quando").textContent = "Atualizando…";
+  ponte.agenda_carregar();
+});
+$("#agenda-desconectar").addEventListener("click", () => ponte.agenda_desconectar());
 
 async function carregarLista() {
   const r = await chamar("lista", estado.busca);
   estado.itens = new Map(r.itens.map((i) => [i.id, i]));
+  if (!estado.busca) {
+    estado.gravados = new Map();
+    [...r.itens].reverse().forEach(lembrarGravado); // a mais recente vence
+    desenharAgenda();
+  }
   desenharLista();
 }
 
@@ -216,6 +315,9 @@ function abrirGravacao(item) {
   $("#anotacoes").value = "";
   $("#momentos").innerHTML = "";
   $("#grav-erro").hidden = true;
+  $("#grav-fim").hidden = true;
+  const fim = item.evento ? new Date(item.evento.fim) : null;
+  estado.fimReuniao = fim && fim > new Date() ? fim : null;
   atualizarPausa();
   mostrar("gravando");
   clearInterval(relogioTimer);
@@ -230,6 +332,11 @@ async function atualizarGravacao() {
   $("#relogio").textContent = hms(e.segundos);
   $("#medidor").style.width = `${Math.round((e.pausada ? 0 : Math.sqrt(e.nivel)) * 100)}%`;
   if (e.erro) { $("#grav-erro").textContent = e.erro; $("#grav-erro").hidden = false; }
+  if (estado.fimReuniao && new Date() >= estado.fimReuniao) { // avisa uma vez; quem encerra é a pessoa
+    estado.fimReuniao = null;
+    $("#grav-fim").hidden = false;
+    ponte.chamar_atencao();
+  }
 }
 
 function atualizarPausa() {
@@ -285,7 +392,7 @@ async function abrirResultado(id) {
   if (it) { it.nova = false; }
   desenharResultado();
   mostrar("resultado");
-  trocarAba(r.item.secoes.length ? "notas" : "texto");
+  trocarAba(r.item.notas ? "notas" : "texto");
 }
 
 function linkTempo(item, s, rotulo) {
@@ -300,7 +407,9 @@ function linkTempo(item, s, rotulo) {
 function desenharResultado() {
   const it = estado.atual;
   $("#res-titulo").textContent = (it.notas && it.notas.titulo) || it.nome;
-  const origem = { gravacao: "Gravação", arquivo: "Arquivo", youtube: "YouTube" }[it.origem] || "";
+  const reuniao = !!it.evento, rotulo = reuniao ? "notas da reunião" : "notas de estudo";
+  $("#aba-notas-botao").textContent = reuniao ? "Notas da reunião" : "Notas de estudo";
+  const origem = reuniao ? "Reunião" : { gravacao: "Gravação", arquivo: "Arquivo", youtube: "YouTube" }[it.origem] || "";
   $("#res-meta").innerHTML = [esc(origem), esc(dataCurta(it.criado_em)), esc(duracaoCurta(it.duracao)),
     it.url ? `<a href="${esc(it.url)}">${esc(it.url)}</a>` : ""].filter(Boolean).join(" · ");
   $("#res-doc").hidden = !it.doc_url;
@@ -318,24 +427,24 @@ function desenharResultado() {
 
   // Notas
   const ocupado = it.fase === "processando";
-  if (!it.secoes.length) {
-    $("#aba-notas").innerHTML = `<div class="sem-notas">
-      <p>${ocupado ? "Montando as notas de estudo…" : "Esta transcrição ainda não tem notas de estudo."}</p>
+  let aviso = "";
+  if (!it.notas) {
+    aviso = `<div class="sem-notas">
+      <p>${ocupado ? `Montando as ${rotulo}…` : `Ainda não há ${rotulo}.`}</p>
       ${it.erro_notas ? `<p class="erro">${esc(it.erro_notas)}</p>` : ""}
-      <button class="botao primario" id="gerar-notas" ${ocupado || !it.transcricao ? "disabled" : ""}>Gerar notas de estudo</button></div>`;
-    $("#gerar-notas").addEventListener("click", () => {
-      ponte.gerar_notas(it.id);
-      it.fase = "processando";
-      desenharResultado();
-    });
-  } else {
-    $("#aba-notas").innerHTML = it.secoes.map((s) => `
+      <button class="botao primario" id="gerar-notas" ${ocupado || !it.transcricao ? "disabled" : ""}>Gerar ${rotulo}</button></div>`;
+  }
+  $("#aba-notas").innerHTML = aviso + it.secoes.map((s) => `
       <h2>${esc(s.titulo)}${s.tempo != null ? linkTempo(it, s.tempo) : ""}</h2>
       ${s.paragrafos.map((p) => `<p>${esc(p)}</p>`).join("")}
       ${s.itens.length ? `<ul>${s.itens.map((i) => `<li>${i.tempo != null ? linkTempo(it, i.tempo) : esc(i.texto)}
         ${i.detalhes.length ? `<ul>${i.detalhes.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>` : ""}</li>`).join("")}</ul>` : ""}
     `).join("");
-  }
+  $("#gerar-notas")?.addEventListener("click", () => {
+    ponte.gerar_notas(it.id);
+    it.fase = "processando";
+    desenharResultado();
+  });
 
   // Transcrição
   const linhas = (it.transcricao || "").split("\n").filter((l) => l.trim());
@@ -380,7 +489,7 @@ $("#res-local").addEventListener("click", async () => {
   avisar("Word salvo na pasta escolhida.");
 });
 $("#res-apagar").addEventListener("click", () => {
-  if (!confirm("Apagar esta transcrição? O arquivo .md na pasta de saídas continua lá.")) return;
+  if (!confirm("Apagar esta transcrição? O Word e o Google Docs já salvos continuam lá.")) return;
   ponte.apagar(estado.atual.id);
   estado.atual = null;
   mostrar("inicio");
@@ -467,7 +576,8 @@ function aoEvento(texto) {
   if (e.tipo === "trabalho") {
     const i = e.item;
     estado.itens.set(i.id, i);
-    if (!$("#tela-inicio").hidden) desenharLista();
+    lembrarGravado(i);
+    if (!$("#tela-inicio").hidden) { desenharLista(); desenharAgenda(); }
     if (estado.atual && estado.atual.id === i.id) {
       const antes = estado.atual.fase;
       estado.atual.fase = i.fase;
@@ -475,7 +585,13 @@ function aoEvento(texto) {
     }
   } else if (e.tipo === "removido") {
     estado.itens.delete(e.id);
-    if (!$("#tela-inicio").hidden) desenharLista();
+    estado.gravados.forEach((g, ev) => { if (g.id === e.id) estado.gravados.delete(ev); });
+    if (!$("#tela-inicio").hidden) { desenharLista(); desenharAgenda(); }
+  } else if (e.tipo === "agenda" || e.tipo === "agenda_conectada") {
+    // Uma atualização de rotina não desfaz o "Autorize no navegador…".
+    if (e.tipo === "agenda" && estado.agenda?.conectando && e.ok && e.dados.estado !== "ok") return;
+    estado.agenda = e.ok ? e.dados : { ...(estado.agenda || { estado: "desconectada", eventos: [] }), conectando: false, aviso: e.erro };
+    desenharAgenda();
   } else if (e.tipo === "drive_pastas") {
     if (!e.ok) { $("#pasta-erro").textContent = e.erro; $("#pasta-erro").hidden = false; $("#pastas").innerHTML = ""; return; }
     desenharPastas(e.dados);

@@ -28,6 +28,19 @@
       </form>
     </div>
 
+    <div class="cartao agenda" id="agenda">
+      <div class="agenda-topo">
+        <h2>Agenda</h2>
+        <div class="agenda-acoes">
+          <span id="agenda-quando" class="info"></span>
+          <button id="agenda-atualizar" class="link-botao">Atualizar</button>
+          <button id="agenda-desconectar" class="link-botao" hidden>Desconectar</button>
+        </div>
+      </div>
+      <p id="agenda-aviso" class="erro" hidden></p>
+      <div id="agenda-corpo"><p class="info">Carregando…</p></div>
+    </div>
+
     <div class="cartoes">
       <div class="cartao">
         <h2>Gravar agora</h2>
@@ -83,6 +96,7 @@
       <div class="relogio" id="relogio">00:00:00</div>
       <div class="medidor"><div id="medidor"></div></div>
       <p id="grav-erro" class="erro" hidden></p>
+      <p id="grav-fim" class="aviso" hidden>O horário desta reunião acabou. A gravação continua até você encerrar.</p>
       <label class="campo">Anotações (viram pistas para as notas)
         <textarea id="anotacoes" rows="7" placeholder="Escreva o que achar importante…"></textarea>
       </label>
@@ -115,7 +129,7 @@
       <p id="res-doc" class="info" hidden></p>
     </div>
     <div class="abas">
-      <button data-aba="notas" class="ativa">Notas de estudo</button>
+      <button data-aba="notas" id="aba-notas-botao" class="ativa">Notas de estudo</button>
       <button data-aba="texto">Transcrição</button>
     </div>
     <div id="aba-notas" class="aba"></div>

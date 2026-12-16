@@ -146,3 +146,23 @@ a.tempo:hover { text-decoration: underline; }
 .salvos p { margin: .2rem 0; }
 .salvos code { font-size: .85rem; background: var(--cartao); border: 1px solid var(--borda); border-radius: 4px; padding: 0 .3rem; }
 .link-botao.inline, .salvos .link-botao { color: var(--primaria); font-size: inherit; }
+
+/* Agenda */
+.agenda { margin-bottom: 1rem; }
+.agenda h2 { margin: 0; }
+.agenda h3 { font-size: .85rem; color: var(--suave); margin: .9rem 0 .2rem; font-weight: 600; }
+.agenda-topo { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.agenda-acoes { display: flex; gap: .8rem; align-items: center; font-size: .85rem; }
+.agenda-vazia { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: .5rem; color: var(--suave); }
+.compromissos { list-style: none; margin: 0; padding: 0; }
+.compromisso { display: flex; gap: .9rem; align-items: center; padding: .55rem 0; border-top: 1px solid var(--borda); }
+.compromisso:first-child { border-top: 0; }
+.compromisso .hora { font-variant-numeric: tabular-nums; color: var(--suave); width: 6.2rem; flex: none; }
+.compromisso .corpo { flex: 1; min-width: 0; }
+.compromisso .nome, .compromisso .meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compromisso .nome { font-weight: 600; }
+.compromisso .meta { color: var(--suave); font-size: .85rem; }
+.compromisso .acoes { display: flex; gap: .4rem; flex: none; }
+.compromisso.passou .hora, .compromisso.passou .corpo { opacity: .55; }
+.selo.agora { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }
+@media (max-width: 700px) { .compromisso { flex-wrap: wrap; } }

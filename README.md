@@ -60,16 +60,43 @@ copie o `.env.example` para `.env` e preencha a chave lá.
 - **Mac:** instale o [BlackHole](https://existential.audio/blackhole/) e mande o som para ele (Configuração de Áudio MIDI → dispositivo de saída múltipla).
 - **Linux:** usa o dispositivo "monitor" do PulseAudio/PipeWire.
 
-### Google Drive (opcional)
+### Google Agenda e Google Drive (opcionais)
 
-1. No Google Cloud Console, ative a **Google Drive API**.
-2. Crie um **ID do cliente OAuth** do tipo **App para computador**.
-3. Baixe o JSON e salve como `credentials.json` na raiz do projeto.
+Os dois usam o mesmo arquivo `credentials.json`. Você cria uma vez só:
 
-Com isso, o botão **Salvar no Drive** passa a funcionar. Na
-primeira vez, o navegador abre para você autorizar. O app pede o escopo do
-Drive completo, porque o `drive.file` não deixa salvar numa pasta que o app não
-criou.
+1. Entre no [Google Cloud Console](https://console.cloud.google.com/) e crie um projeto.
+2. Em **APIs e serviços → Biblioteca**, ative a **Google Calendar API** (para a
+   Agenda) e a **Google Drive API** (para o Drive).
+3. Configure a **tela de consentimento OAuth**. Se o app ficar em modo
+   **Teste**, adicione o seu e-mail como usuário de teste.
+4. Em **Credenciais**, crie um **ID do cliente OAuth** do tipo **App para computador**.
+5. Baixe o JSON e salve como `credentials.json` na raiz do projeto.
+
+Cada serviço pede a própria autorização no navegador, na primeira vez:
+
+- **Agenda:** só leitura dos eventos. O app não altera nada na sua agenda.
+- **Drive:** acesso completo, porque o `drive.file` não deixa salvar numa pasta
+  que o app não criou.
+
+Em modo Teste, a autorização costuma vencer em 7 dias, e o app pede para
+conectar de novo. Publicar o app no Google Cloud evita isso, mas o Google mostra
+um aviso de "app não verificado" ao conectar.
+
+## Gravar uma reunião da agenda
+
+O cartão **Agenda** mostra as reuniões de hoje e de amanhã da sua agenda
+principal. Eventos de dia inteiro, cancelados ou que você recusou não aparecem.
+
+- **Gravar:** grava o computador e o microfone, com o título da reunião.
+- **Entrar e gravar:** faz o mesmo e abre a chamada (Meet, Zoom, Teams ou Webex).
+
+O texto sai depois que você clica em **Encerrar e transcrever**. As notas de
+reunião trazem resumo, decisões, tarefas com responsável e prazo, assuntos e
+pendências. Os nomes dos convidados vão para o Gemini, para ajudar a identificar
+quem fala. Ele pode errar, porque o áudio vira uma faixa só.
+
+Avise os participantes de que a reunião está sendo gravada. Com fone de ouvido, o
+microfone não capta de novo o som das caixas.
 
 ## Onde fica salvo
 
@@ -77,6 +104,8 @@ criou.
 |---|---|
 | Cada transcrição (texto, notas, momentos, link do Docs) | `~/.transcricao_aulas/<id>.json` |
 | Preferências (última pasta do computador e do Drive, modo, fonte) | `~/.transcricao_aulas/preferencias.json` |
+| Autorizações do Google | `~/.transcricao_aulas/token_agenda.json` e `token_drive.json` |
+| Última lista da agenda | `~/.transcricao_aulas/agenda.json` |
 | Log | `~/.transcricao_aulas/app.log` |
 | Word | Na pasta que você escolher: `AAAA-MM-DD - título.docx` |
 | Áudio de uma gravação que falhou | `~/Documents/Transcrições/*.wav` (apagado quando der certo) |
@@ -94,6 +123,8 @@ app_transcricao/
 ├── notas.py          # molde pydantic, secoes() e HTML do Docs
 ├── word.py           # gera o .docx a partir das mesmas seções
 ├── guardar.py        # .json atômico, busca sem acento, preferências
+├── google_login.py   # login do Google, com autorização separada por serviço
+├── agenda.py         # reuniões de hoje e amanhã (só leitura)
 ├── drive.py          # pastas e upload como Google Docs
 ├── trabalhos.py      # fila (um pedido ao Gemini por vez), fases, Tentar de novo
 ├── audio.py          # PCM 16 kHz mono: ler, volume, WAV, misturar

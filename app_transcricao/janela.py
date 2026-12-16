@@ -18,7 +18,7 @@ from PySide6.QtWebEngineCore import QWebEnginePage
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QMessageBox
 
-from . import config, drive, guardar, notas
+from . import agenda, config, drive, guardar, notas
 from .trabalhos import Gerente
 
 log = logging.getLogger("app_transcricao")
@@ -94,10 +94,24 @@ class Ponte(QObject):
     # ------------------------------------------------------------ gravar
     @Slot(str, str, str, result=str)
     def gravar(self, nome: str, fonte: str, modo: str) -> str:
+        return self._gravar(nome, fonte, modo)
+
+    @Slot(str, str, bool, result=str)
+    def gravar_evento(self, evento_id: str, modo: str, entrar: bool) -> str:
+        """Grava uma reunião da agenda (computador + microfone) e, se pedido, abre a chamada."""
+        ev = agenda.evento(evento_id)
+        if ev is None:
+            return _erro("Esta reunião não está mais na agenda. Atualize a lista.")
+        resposta = self._gravar(ev["titulo"], "ambos", modo, ev)
+        if entrar and ev.get("link") and json.loads(resposta)["ok"]:
+            QDesktopServices.openUrl(QUrl(ev["link"]))
+        return resposta
+
+    def _gravar(self, nome: str, fonte: str, modo: str, evento: dict | None = None) -> str:
         if not config.chave_gemini():
             return _erro("Coloque a chave do Gemini antes de gravar.")
         try:
-            return _ok(item=self.gerente.iniciar_gravacao(nome, fonte, modo))
+            return _ok(item=self.gerente.iniciar_gravacao(nome, fonte, modo, evento))
         except Exception as e:  # noqa: BLE001
             log.exception("Não consegui iniciar a gravação")
             # apaga o registro que ficou sem gravação
@@ -253,7 +267,26 @@ class Ponte(QObject):
 
     @Slot()
     def drive_desconectar(self) -> None:
-        drive.desconectar()
+        # Fora da tela: espera se houver uma autorização aberta no navegador.
+        threading.Thread(target=drive.desconectar, daemon=True).start()
+
+    # ------------------------------------------------------------ Agenda
+    @Slot()
+    def agenda_carregar(self) -> None:
+        self._fundo("agenda", agenda.carregar)
+
+    @Slot()
+    def agenda_conectar(self) -> None:
+        self._fundo("agenda_conectada", agenda.conectar)
+
+    @Slot()
+    def agenda_desconectar(self) -> None:
+        self._fundo("agenda", agenda.desconectar)
+
+    @Slot()
+    def chamar_atencao(self) -> None:
+        """Pisca o ícone na barra de tarefas (o app costuma estar atrás da chamada)."""
+        QApplication.alert(self.janela)
 
 
 class Pagina(QWebEnginePage):

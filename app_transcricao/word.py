@@ -67,7 +67,7 @@ def documento(dados: dict) -> Document:
     titulo = (dados.get("notas") or {}).get("titulo") or dados.get("nome") or "Transcrição"
     doc.add_heading(notas.RE_EMOJI.sub("", titulo).strip(), level=0)
     meta = doc.add_paragraph()
-    partes = [ORIGENS.get(dados.get("origem"), ""), (dados.get("criado_em") or "")[:10]]
+    partes = ["Reunião" if dados.get("evento") else ORIGENS.get(dados.get("origem"), ""), (dados.get("criado_em") or "")[:10]]
     if dados.get("duracao"):
         partes.append(hms(dados["duracao"]))
     r = meta.add_run(" · ".join(p for p in partes if p))

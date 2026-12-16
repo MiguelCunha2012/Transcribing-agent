@@ -111,9 +111,17 @@ class Gerente:
             return bool(self.ativos)
 
     # ------------------------------------------------------------------ gravação
-    def iniciar_gravacao(self, nome: str, fonte: str, modo: str) -> dict:
+    def iniciar_gravacao(self, nome: str, fonte: str, modo: str, evento: dict | None = None) -> dict:
+        """`evento` é o compromisso da agenda, quando a gravação começa por ele."""
         from .entradas.gravar import Gravacao
+        with self._trava:
+            if any(a.gravacao is not None for a in self.ativos.values()):
+                raise RuntimeError("Já existe uma gravação em andamento. Encerre-a antes de começar outra.")
+        extra = {}
+        if evento:
+            extra["evento"] = {k: evento.get(k) for k in ("id", "titulo", "inicio", "fim", "participantes")}
         dados = guardar.salvar({
+            **extra,
             "nome": nome.strip() or f"Gravação {datetime.now():%d/%m %H:%M}",
             "origem": "gravacao", "fonte": fonte, "modo": modo, "fase": "gravando",
             "etapa": "Gravando", "momentos": [], "anotacoes": "",
@@ -263,13 +271,18 @@ class Gerente:
         def avisar(texto: str) -> None:
             self._mudar(dados, mensagem=texto)
 
+        def montar_notas() -> None:
+            evento = dados.get("evento")
+            etapa("Montando as notas da reunião" if evento else "Montando as notas de estudo")
+            dados["notas"] = notas.gerar(dados["transcricao"], dados["nome"], dados.get("momentos"),
+                                         dados.get("anotacoes", ""), reuniao=evento,
+                                         cancelar=cancelar, avisar=avisar)
+
         try:
             if dados.get("so_notas"):
                 self._esperar_vez(dados, cancelar)
                 tem_vez = True
-                etapa("Montando as notas de estudo")
-                dados["notas"] = notas.gerar(dados["transcricao"], dados["nome"], dados.get("momentos"),
-                                             dados.get("anotacoes", ""), cancelar=cancelar, avisar=avisar)
+                montar_notas()
                 dados["modo"] = "notas"
             else:
                 fonte = self._preparar_fonte(dados, cancelar, etapa)
@@ -278,9 +291,7 @@ class Gerente:
                 tem_vez = True
                 dados["transcricao"] = transcrever(fonte, cancelar=cancelar, avisar=avisar, etapa=etapa)
                 if dados.get("modo") == "notas":
-                    etapa("Montando as notas de estudo")
-                    dados["notas"] = notas.gerar(dados["transcricao"], dados["nome"], dados.get("momentos"),
-                                                 dados.get("anotacoes", ""), cancelar=cancelar, avisar=avisar)
+                    montar_notas()
             if tem_vez:
                 self._vez.release()
                 tem_vez = False
@@ -333,7 +344,9 @@ class Gerente:
             if extrair is None:
                 from .entradas.arquivo import extrair_som as extrair
             dados["duracao"] = extrair(dados["arquivo"], raw, cancelar)
-        return FonteAudio(raw, dados["nome"], cancelar)
+        evento = dados.get("evento")
+        return FonteAudio(raw, dados["nome"], cancelar,
+                          participantes=(evento.get("participantes") or []) if evento else None)
 
     def _falhou(self, dados: dict, raw_tmp, mensagem: str, pode_repetir: bool, fase: str = "erro") -> None:
         if dados.get("so_notas"):

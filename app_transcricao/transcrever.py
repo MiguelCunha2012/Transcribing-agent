@@ -164,6 +164,7 @@ class FonteAudio:
     raw: Path
     nome: str
     cancelar: threading.Event | None = None
+    participantes: list[str] | None = None  # preenchido quando é uma reunião da agenda
 
     @property
     def duracao(self) -> float:
@@ -225,7 +226,7 @@ def _apagar_remoto(arquivo) -> None:
 
 # --------------------------------------------------------------------------- pedido
 
-INSTRUCAO = """Transcreva a fala desta aula ou vídeo ("{nome}"), na língua em que é falada.
+INSTRUCAO = """Transcreva a fala {tipo} ("{nome}"), na língua em que é falada.
 Uma linha por parágrafo, no formato [HH:MM:SS] texto (o minuto 10 é 00:10:00), com o tempo contado do início deste trecho, que é 00:00:00.
 Comece direto na primeira fala e termine na última, sem nenhuma frase sua.
 Parágrafo novo a cada mudança de ideia ou, no máximo, a cada minuto.
@@ -234,8 +235,15 @@ Tire só vícios de fala. Não resuma, não comente, nunca invente.
 Música e silêncio não geram texto. Sem fala nenhuma: responda [sem fala]."""
 
 
-def instrucao(nome: str, contexto: str = "") -> str:
-    texto = INSTRUCAO.format(nome=nome.replace('"', "'"))
+def instrucao(nome: str, contexto: str = "", participantes: list[str] | None = None) -> str:
+    """`participantes` (mesmo vazio) indica uma reunião; None, uma aula ou vídeo."""
+    texto = INSTRUCAO.format(nome=nome.replace('"', "'"),
+                             tipo="desta aula ou vídeo" if participantes is None else "desta reunião")
+    if participantes:
+        texto += ("\n\nConvidados da reunião (nem todos falam, e pode haver outras pessoas): "
+                  + ", ".join(participantes) + ".\nUse um destes nomes só quando o áudio deixar claro quem fala "
+                  "(a pessoa se apresenta ou é chamada pelo nome). Na dúvida, use Pessoa 1, Pessoa 2, "
+                  "sempre o mesmo rótulo para a mesma voz.")
     if contexto:
         texto += ("\n\nFinal do trecho anterior, só para dar continuidade, não repita:\n"
                   f"<<<\n{contexto}\n>>>")
@@ -276,7 +284,7 @@ def _transcrever_parte(fonte: Fonte, inicio: float, fim: float, contexto: str,
         partes, limpar = pedido
         try:
             ctx = (montar_texto(saida)[-CONTEXTO:] if saida else contexto)
-            resposta = gemini.gerar(partes + [types.Part.from_text(text=instrucao(fonte.nome, ctx))],
+            resposta = gemini.gerar(partes + [types.Part.from_text(text=instrucao(fonte.nome, ctx, getattr(fonte, "participantes", None)))],
                                     gemini.config_texto(0.1), cancelar=cancelar, avisar=avisar)
         finally:
             limpar()
