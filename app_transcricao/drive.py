@@ -4,8 +4,7 @@ Precisa do escopo do Drive completo: o `drive.file` não deixa criar arquivos
 numa pasta que o app não criou.
 
 Configuração: crie um "ID do cliente OAuth" do tipo "App para computador" no
-Google Cloud, baixe o JSON e salve como `credentials.json` na raiz do projeto
-(ou em ~/.transcricao_aulas/).
+Google Cloud, baixe o JSON e salve como `credentials/credentials.json` dentro do projeto.
 """
 from __future__ import annotations
 

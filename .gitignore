@@ -2,5 +2,7 @@
 __pycache__/
 *.pyc
 .env
+# Credenciais do Google (OAuth): a pasta inteira fica fora do git
+credentials/
 credentials.json
 .pytest_cache/

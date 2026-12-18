@@ -3,7 +3,7 @@
 Cada serviço tem a própria autorização (token e escopo separados): conectar a
 Agenda não dá acesso ao Drive, e vice-versa. Os dois usam o mesmo
 `credentials.json`, um "ID do cliente OAuth" do tipo "App para computador",
-salvo na raiz do projeto ou em ~/.transcricao_aulas/.
+salvo na subpasta `credentials/` do projeto (fora do git).
 """
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ import threading
 from . import config
 
 log = logging.getLogger(__name__)
+PASTA_CREDENCIAIS = config.RAIZ / "credentials"
 ESPERA_NAVEGADOR = 180  # segundos para autorizar no navegador
 
 
@@ -29,7 +30,9 @@ class SemInternet(LoginErro):
 
 
 def arquivo_cliente():
-    for p in (config.RAIZ / "credentials.json", config.PASTA_DADOS / "credentials.json"):
+    # A subpasta é o lugar certo; os outros dois ficam por compatibilidade.
+    for p in (PASTA_CREDENCIAIS / "credentials.json", config.RAIZ / "credentials.json",
+              config.PASTA_DADOS / "credentials.json"):
         if p.exists():
             return p
     return None

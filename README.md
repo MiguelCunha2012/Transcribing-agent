@@ -70,7 +70,8 @@ Os dois usam o mesmo arquivo `credentials.json`. Você cria uma vez só:
 3. Configure a **tela de consentimento OAuth**. Se o app ficar em modo
    **Teste**, adicione o seu e-mail como usuário de teste.
 4. Em **Credenciais**, crie um **ID do cliente OAuth** do tipo **App para computador**.
-5. Baixe o JSON e salve como `credentials.json` na raiz do projeto.
+5. Baixe o JSON e salve como `credentials/credentials.json` dentro do projeto.
+   A pasta `credentials/` inteira fica fora do git: nada dela vai para o repositório.
 
 Cada serviço pede a própria autorização no navegador, na primeira vez:
 

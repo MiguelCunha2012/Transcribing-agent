@@ -115,7 +115,7 @@ function desenharAgenda() {
   $("#agenda-quando").textContent = conectada && a.atualizado_em ? `Atualizada às ${horaCurta(a.atualizado_em)}` : "";
   const corpo = $("#agenda-corpo");
   if (a.estado === "sem_credencial") {
-    corpo.innerHTML = `<div class="agenda-vazia">Para ver suas reuniões aqui, coloque o credentials.json do Google na pasta do app (passo a passo no README) e clique em Atualizar.</div>`;
+    corpo.innerHTML = `<div class="agenda-vazia">Para ver suas reuniões aqui, coloque o credentials.json do Google na pasta <code>credentials</code> do app (passo a passo no README) e clique em Atualizar.</div>`;
     return;
   }
   if (!conectada) {
@@ -498,7 +498,7 @@ $("#res-apagar").addEventListener("click", () => {
 /* ------------------------------------------------------------ Drive */
 $("#res-drive").addEventListener("click", () => {
   if (!estado.drive) {
-    return avisar("Para salvar no Drive, coloque o credentials.json do Google na pasta do app (veja o README) e reabra o app.");
+    return avisar("Para salvar no Drive, coloque o credentials.json do Google na pasta credentials do app (veja o README) e reabra o app.");
   }
   $("#modal-pasta").hidden = false;
   $("#pasta-erro").hidden = true;
